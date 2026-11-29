@@ -1,0 +1,24 @@
+<resources>
+    <style name="Theme.EcoWattly"
+        parent="Theme.AppCompat.Light.NoActionBar">
+
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorPrimaryDark">@color/primary_dark</item>
+        <item name="colorAccent">@color/primary_light</item>
+
+        <item name="android:fontFamily">sans</item>
+
+        <!-- Status bar -->
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@color/primary_dark</item>
+
+        <!-- Navigation bar -->
+        <item name="android:navigationBarColor">@color/white</item>
+        <item name="android:windowLightNavigationBar">true</item>
+
+        <!-- App background -->
+        <item name="android:windowBackground">@color/background</item>
+
+    </style>
+</resources>
+

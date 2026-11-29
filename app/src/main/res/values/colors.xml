@@ -1,0 +1,15 @@
+<resources>
+        <color name="primary">#1769AA</color>
+        <color name="primary_dark">#124B78</color>
+        <color name="primary_light">#398CCB</color>
+        <color name="secondary">#398CCB</color>
+        <color name="accent">#65A9D8</color>
+        <color name="background">#F2F7FC</color>
+        <color name="light_blue">#E8F3FC</color>
+        <color name="white">#FFFFFF</color>
+        <color name="text_primary">#18344D</color>
+        <color name="text_muted">#71869A</color>
+</resources>
+
+
+

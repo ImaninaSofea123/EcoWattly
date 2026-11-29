@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="24dp"
+    android:background="#FFFFFF">
+
+    <!-- EcoWattly Logo -->
+    <ImageView
+        android:layout_width="220dp"
+        android:layout_height="220dp"
+        android:src="@mipmap/ic_launcher"
+        android:scaleType="fitCenter"
+        android:layout_gravity="center"
+        android:contentDescription="EcoWattly Logo"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Electricity Bill Estimator"
+        android:textSize="20sp"
+        android:fontFamily="sans"
+        android:textStyle="bold"
+        android:textColor="@color/primary"
+        android:gravity="center"/>
+
+    <!-- Get Started Button -->
+    <Button
+        android:id="@+id/btnGetStarted"
+        android:layout_width="210dp"
+        android:layout_height="52dp"
+        android:layout_gravity="center"
+        android:layout_marginTop="28dp"
+        android:text="Get Started  →"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:fontFamily="sans-serif-medium"
+        android:textAllCaps="false"
+        android:textColor="#FFFFFF"
+        android:background="@drawable/btn_rounded"
+        android:backgroundTint="#1769AA"
+        android:elevation="3dp"/>
+
+</LinearLayout>
