@@ -6,7 +6,6 @@ import android.database.Cursor;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -22,7 +21,6 @@ public class DetailActivity extends AppCompatActivity {
     Button btnDetailMonth;
 
     EditText etUnit;
-    SeekBar seekRebate;
 
     TextView tvRebate;
     TextView tvBlock1, tvBlock2, tvBlock3, tvBlock4;
@@ -51,9 +49,9 @@ public class DetailActivity extends AppCompatActivity {
             return;
         }
 
+        // Connect XML views
         btnDetailMonth = findViewById(R.id.btnDetailMonth);
         etUnit = findViewById(R.id.etDetailUnit);
-        seekRebate = findViewById(R.id.seekDetailRebate);
 
         tvRebate = findViewById(R.id.tvDetailRebate);
 
@@ -66,49 +64,25 @@ public class DetailActivity extends AppCompatActivity {
         tvSavings = findViewById(R.id.tvDetailSavings);
         tvFinal = findViewById(R.id.tvDetailFinal);
 
-        seekRebate.setMax(10);
-
-        seekRebate.setOnSeekBarChangeListener(
-                new SeekBar.OnSeekBarChangeListener() {
-
-                    @Override
-                    public void onProgressChanged(
-                            SeekBar bar, int progress, boolean fromUser) {
-
-                        double rebate = progress * 0.5;
-
-                        tvRebate.setText(
-                                String.format(Locale.US,
-                                        "%.1f%%", rebate));
-
-                        if (fromUser) {
-                            refreshPreview();
-                        }
-                    }
-
-                    @Override
-                    public void onStartTrackingTouch(SeekBar bar) {
-                    }
-
-                    @Override
-                    public void onStopTrackingTouch(SeekBar bar) {
-                    }
-                }
-        );
-
+        // Select billing month
         btnDetailMonth.setOnClickListener(v -> showMonthPicker());
 
+        // Load existing bill
         loadBill();
 
+        // Save changes
         findViewById(R.id.btnUpdate)
                 .setOnClickListener(v -> updateBill());
 
+        // Delete record
         findViewById(R.id.btnDelete)
                 .setOnClickListener(v -> confirmDelete());
 
+        // Back to History
         findViewById(R.id.btnBackHistory)
                 .setOnClickListener(v -> finish());
 
+        // Refresh preview when user finishes editing usage
         etUnit.setOnFocusChangeListener((view, hasFocus) -> {
             if (!hasFocus) {
                 refreshPreview();
@@ -116,12 +90,14 @@ public class DetailActivity extends AppCompatActivity {
         });
     }
 
+    // Update month button
     private void updateMonthButton() {
 
         btnDetailMonth.setText(
                 monthFormat.format(selectedMonth.getTime()) + "  ▼");
     }
 
+    // Month picker
     private void showMonthPicker() {
 
         DatePickerDialog dialog = new DatePickerDialog(
@@ -133,6 +109,7 @@ public class DetailActivity extends AppCompatActivity {
                     selectedMonth.set(Calendar.DAY_OF_MONTH, 1);
 
                     updateMonthButton();
+                    refreshPreview();
                 },
                 selectedMonth.get(Calendar.YEAR),
                 selectedMonth.get(Calendar.MONTH),
@@ -142,11 +119,12 @@ public class DetailActivity extends AppCompatActivity {
         dialog.show();
     }
 
+    // Load saved bill from database
     private void loadBill() {
 
         try (Cursor cursor = db.getBillById(billId)) {
 
-            if (!cursor.moveToFirst()) {
+            if (cursor == null || !cursor.moveToFirst()) {
 
                 Toast.makeText(this,
                         "Record not found",
@@ -162,12 +140,12 @@ public class DetailActivity extends AppCompatActivity {
             int unit = cursor.getInt(
                     cursor.getColumnIndexOrThrow("unit"));
 
-            double rebate = cursor.getDouble(
-                    cursor.getColumnIndexOrThrow("rebate"));
-
             try {
+
                 selectedMonth.setTime(monthFormat.parse(month));
-            } catch (ParseException e) {
+
+            } catch (ParseException | NullPointerException e) {
+
                 selectedMonth = Calendar.getInstance();
             }
 
@@ -175,17 +153,12 @@ public class DetailActivity extends AppCompatActivity {
 
             etUnit.setText(String.valueOf(unit));
 
-            int progress = (int) Math.round(rebate * 2);
-
-            seekRebate.setProgress(progress);
-
-            tvRebate.setText(
-                    String.format(Locale.US, "%.1f%%", rebate));
-
+            // Recalculate rebate automatically from usage
             refreshPreview();
         }
     }
 
+    // Calculate and display bill preview
     private void refreshPreview() {
 
         String input = etUnit.getText().toString().trim();
@@ -202,70 +175,72 @@ public class DetailActivity extends AppCompatActivity {
                 return;
             }
 
-            double rebate = seekRebate.getProgress() * 0.5;
+            // Calculate tariff blocks
+            double[] charges = BillCalculator.calculateBlocks(unit);
 
             double total = BillCalculator.calculateTotal(unit);
 
-            double finalCost =
-                    BillCalculator.calculateFinal(total, rebate);
+            // Automatically determine rebate percentage
+            double rebateRate =
+                    BillCalculator.calculateRebateRate(unit);
 
-            showAmounts(unit, total, rebate, finalCost);
+            // Calculate rebate amount
+            double rebateAmount =
+                    BillCalculator.calculateRebateAmount(total, rebateRate);
+
+            // Calculate final cost
+            double finalCost = total - rebateAmount;
+
+            showAmounts(
+                    unit,
+                    charges,
+                    total,
+                    rebateRate,
+                    rebateAmount,
+                    finalCost
+            );
 
         } catch (NumberFormatException e) {
-            // Wait for valid input.
+            // Wait for valid input
         }
     }
 
+    // Display all calculation results
     private void showAmounts(
             int unit,
+            double[] charges,
             double total,
-            double rebate,
+            double rebateRate,
+            double rebateAmount,
             double finalCost) {
 
-        double[] charges = BillCalculator.calculateBlocks(unit);
-
-        int remaining = unit;
-
-        int block1 = Math.min(remaining, 200);
-        remaining -= block1;
-
-        int block2 = Math.min(remaining, 100);
-        remaining -= block2;
-
-        int block3 = Math.min(remaining, 300);
-        remaining -= block3;
-
-        int block4 = remaining;
-
         tvBlock1.setText(String.format(Locale.US,
-                "First %d kWh × RM0.218 = RM %.2f",
-                block1, charges[0]));
+                "First 200 kWh: RM %.2f", charges[0]));
 
         tvBlock2.setText(String.format(Locale.US,
-                "Next %d kWh × RM0.334 = RM %.2f",
-                block2, charges[1]));
+                "Next 100 kWh: RM %.2f", charges[1]));
 
         tvBlock3.setText(String.format(Locale.US,
-                "Next %d kWh × RM0.516 = RM %.2f",
-                block3, charges[2]));
+                "Next 300 kWh: RM %.2f", charges[2]));
 
         tvBlock4.setText(String.format(Locale.US,
-                "Next %d kWh × RM0.546 = RM %.2f",
-                block4, charges[3]));
+                "Next 400 kWh: RM %.2f", charges[3]));
 
-        double savings = total - finalCost;
+        tvRebate.setText(String.format(Locale.US,
+                "%.0f%%", rebateRate));
 
         tvTotal.setText(String.format(Locale.US,
                 "Total Gross Charges: RM %.2f", total));
 
         tvSavings.setText(String.format(Locale.US,
-                "Rebate Deduction (%.1f%%): RM %.2f",
-                rebate, savings));
+                "Rebate Deduction (%.0f%%): RM %.2f",
+                rebateRate, rebateAmount));
 
         tvFinal.setText(String.format(Locale.US,
-                " %.2f", finalCost));
+                "%.2f", finalCost));
     }
 
+    // Validate and update bill
     private void updateBill() {
 
         String input = etUnit.getText().toString().trim();
@@ -280,6 +255,7 @@ public class DetailActivity extends AppCompatActivity {
         int unit;
 
         try {
+
             unit = Integer.parseInt(input);
 
         } catch (NumberFormatException e) {
@@ -291,67 +267,59 @@ public class DetailActivity extends AppCompatActivity {
 
         if (unit < 1 || unit > 1000) {
 
-            etUnit.setError("Usage must be 1 to 1000 kWh");
+            etUnit.setError("Usage must be between 1 and 1000 kWh");
             etUnit.requestFocus();
             return;
         }
 
-        String month = monthFormat.format(
-                selectedMonth.getTime());
-
-        double rebate = seekRebate.getProgress() * 0.5;
+        String month = monthFormat.format(selectedMonth.getTime());
 
         double total = BillCalculator.calculateTotal(unit);
 
-        double finalCost =
-                BillCalculator.calculateFinal(total, rebate);
+        // Automatic rebate based on updated usage
+        double rebateRate =
+                BillCalculator.calculateRebateRate(unit);
 
-        int rows = db.updateBill(
-                billId, month, unit, total, rebate, finalCost);
+        double rebateAmount =
+                BillCalculator.calculateRebateAmount(total, rebateRate);
 
-        if (rows > 0) {
+        double finalCost = total - rebateAmount;
 
-            showAmounts(unit, total, rebate, finalCost);
+        // Save the rebate percentage in the existing database column
+        db.updateBill(
+                billId,
+                month,
+                unit,
+                total,
+                rebateRate,
+                finalCost
+        );
 
-            Toast.makeText(this,
-                    "Record updated successfully",
-                    Toast.LENGTH_SHORT).show();
+        Toast.makeText(this,
+                "Bill details updated successfully!",
+                Toast.LENGTH_SHORT).show();
 
-        } else {
-
-            Toast.makeText(this,
-                    "Unable to update record",
-                    Toast.LENGTH_SHORT).show();
-        }
+        // Refresh displayed values
+        refreshPreview();
     }
 
+    // Confirmation before deleting record
     private void confirmDelete() {
 
         new AlertDialog.Builder(this)
-                .setTitle("Delete Record?")
-                .setMessage(
-                        "Are you sure you want to delete this bill? " +
-                                "This action cannot be undone.")
-                .setNegativeButton("Cancel", null)
+                .setTitle("Delete Bill Record")
+                .setMessage("Are you sure you want to delete this bill record?")
                 .setPositiveButton("Delete", (dialog, which) -> {
 
-                    int rows = db.deleteBill(billId);
+                    db.deleteBill(billId);
 
-                    if (rows > 0) {
+                    Toast.makeText(this,
+                            "Bill record deleted",
+                            Toast.LENGTH_SHORT).show();
 
-                        Toast.makeText(this,
-                                "Record deleted",
-                                Toast.LENGTH_SHORT).show();
-
-                        finish();
-
-                    } else {
-
-                        Toast.makeText(this,
-                                "Unable to delete record",
-                                Toast.LENGTH_SHORT).show();
-                    }
+                    finish();
                 })
+                .setNegativeButton("Cancel", null)
                 .show();
     }
 }

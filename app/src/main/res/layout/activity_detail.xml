@@ -155,19 +155,10 @@
 
             </LinearLayout>
 
-            <SeekBar
-                android:id="@+id/seekDetailRebate"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="10"
-                android:progress="1"
-                android:progressTint="@color/primary_light"
-                android:thumbTint="@color/primary"/>
-
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Change a value, then tap Save Changes to update this record."
+                android:text="Rebate is automatically calculated based on electricity usage."
                 android:textColor="@color/text_muted"
                 android:textSize="11sp"/>
 
@@ -268,7 +259,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="NET FINAL COST"
+                    android:text="FINAL COST"
                     android:textColor="@color/primary_dark"
                     android:textSize="13sp"
                     android:textStyle="bold"/>
@@ -285,7 +276,7 @@
                         android:layout_height="wrap_content"
                         android:text="RM "
                         android:textColor="#E53935"
-                        android:textSize="28sp"
+                        android:textSize="21sp"
                         android:textStyle="bold"/>
 
                     <TextView
@@ -294,7 +285,7 @@
                         android:layout_height="wrap_content"
                         android:text="0.00"
                         android:textColor="#E53935"
-                        android:textSize="28sp"
+                        android:textSize="21sp"
                         android:textStyle="bold"/>
 
                 </LinearLayout>

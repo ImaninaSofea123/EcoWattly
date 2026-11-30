@@ -10,9 +10,9 @@ import androidx.appcompat.app.AppCompatActivity;
 
 public class AboutActivity extends AppCompatActivity {
 
-    // Replace with your actual GitHub repository URL.
+    // EcoWattly GitHub repository URL
     private static final String GITHUB_URL =
-            "https://github.com/Iman3383/EcoWattly.git";
+            "https://github.com/ImaninaSofea123/EcoWattly";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,12 +50,13 @@ public class AboutActivity extends AppCompatActivity {
             openPage(HistoryActivity.class);
         });
 
-        // About page is already open
+        // Bottom navigation: About
         findViewById(R.id.navAbout).setOnClickListener(v -> {
-            // No action needed
+            // Already on About page
         });
     }
 
+    // Navigate to another activity
     private void openPage(Class<?> destination) {
         Intent intent = new Intent(
                 AboutActivity.this,

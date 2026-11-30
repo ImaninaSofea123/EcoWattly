@@ -7,6 +7,8 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -23,6 +25,7 @@ import java.util.Locale;
 public class MainActivity extends AppCompatActivity {
 
     EditText etUnit;
+
     Button btnSelectMonth, btnCalculate, btnViewHistory;
 
     SeekBar seekRebate;
@@ -31,8 +34,6 @@ public class MainActivity extends AppCompatActivity {
     TextView tvFinalCost, tvSavings, tvSaveStatus;
     TextView tvSummaryMonth, tvSummaryUnit, tvSummaryRebate;
 
-    // layoutResult = calculation summary card
-    // layoutTariff = tariff rate tiles (hidden while the result is shown)
     LinearLayout layoutResult, layoutTariff;
 
     DatabaseHelper db;
@@ -55,9 +56,10 @@ public class MainActivity extends AppCompatActivity {
         btnCalculate = findViewById(R.id.btnCalculate);
         btnViewHistory = findViewById(R.id.btnViewHistory);
 
-        seekRebate = findViewById(R.id.seekRebate);
-
+        // Display automatic rebate information
         tvRebate = findViewById(R.id.tvRebate);
+
+        // Calculation result views
         tvTotalCharges = findViewById(R.id.tvTotalCharges);
         tvFinalCost = findViewById(R.id.tvFinalCost);
         tvSavings = findViewById(R.id.tvSavings);
@@ -70,56 +72,52 @@ public class MainActivity extends AppCompatActivity {
         layoutResult = findViewById(R.id.layoutResult);
         layoutTariff = findViewById(R.id.layoutTariff);
 
-        // Automatically display the current month.
         updateMonthButton();
 
-        // Default rebate = 0.5%.
-        // Each progress step represents 0.5%.
-        seekRebate.setMax(10);
-        seekRebate.setProgress(1);
-        updateRebateLabel(1);
-
-        seekRebate.setOnSeekBarChangeListener(
-                new SeekBar.OnSeekBarChangeListener() {
-
-                    @Override
-                    public void onProgressChanged(
-                            SeekBar seekBar,
-                            int progress,
-                            boolean fromUser) {
-
-                        updateRebateLabel(progress);
-                    }
-
-                    @Override
-                    public void onStartTrackingTouch(SeekBar seekBar) {
-                    }
-
-                    @Override
-                    public void onStopTrackingTouch(SeekBar seekBar) {
-                    }
-                }
-        );
-
-        // Open month and year picker.
+        // Month selection
         btnSelectMonth.setOnClickListener(v -> showMonthPicker());
 
+        // Automatically update calculation preview when usage changes
+        etUnit.addTextChangedListener(new TextWatcher() {
+
+            @Override
+            public void beforeTextChanged(
+                    CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(
+                    CharSequence s, int start, int before, int count) {
+
+                updatePreview();
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+
+        // Calculate and save
         btnCalculate.setOnClickListener(v -> calculateAndSave());
 
-        // Pressing "Done" on the keyboard also calculates.
+        // Keyboard Done button
         etUnit.setOnEditorActionListener((v, actionId, event) -> {
+
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 calculateAndSave();
                 return true;
             }
+
             return false;
         });
 
+        // History button
         btnViewHistory.setOnClickListener(v ->
                 openPage(HistoryActivity.class));
 
+        // Bottom navigation
         findViewById(R.id.navHome).setOnClickListener(v -> {
-            // Already on calculator page.
+            // Already on Home page
         });
 
         findViewById(R.id.navHistory).setOnClickListener(v ->
@@ -129,14 +127,15 @@ public class MainActivity extends AppCompatActivity {
                 openPage(AboutActivity.class));
     }
 
+    // Update month button
     private void updateMonthButton() {
 
-        String month = monthFormat.format(
-                selectedMonth.getTime());
+        String month = monthFormat.format(selectedMonth.getTime());
 
         btnSelectMonth.setText(month + "  ▼");
     }
 
+    // Month picker
     private void showMonthPicker() {
 
         DatePickerDialog dialog = new DatePickerDialog(
@@ -148,6 +147,8 @@ public class MainActivity extends AppCompatActivity {
                     selectedMonth.set(Calendar.DAY_OF_MONTH, 1);
 
                     updateMonthButton();
+
+                    updatePreview();
                 },
                 selectedMonth.get(Calendar.YEAR),
                 selectedMonth.get(Calendar.MONTH),
@@ -157,31 +158,27 @@ public class MainActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    private void updateRebateLabel(int progress) {
-
-        double rebate = progress * 0.5;
-
-        tvRebate.setText(
-                String.format(Locale.US, "%.1f%%", rebate));
-    }
-
-    // Shows the result card and hides the tariff tiles.
+    // Show calculation result
     private void showResult() {
+
         layoutResult.setVisibility(View.VISIBLE);
         layoutTariff.setVisibility(View.GONE);
     }
 
-    // Hides the result card and brings the tariff tiles back.
+    // Hide calculation result
     private void hideResult() {
+
         layoutResult.setVisibility(View.GONE);
         layoutTariff.setVisibility(View.VISIBLE);
     }
 
+    // Hide keyboard
     private void hideKeyboard() {
 
         View view = getCurrentFocus();
 
         if (view != null) {
+
             InputMethodManager imm = (InputMethodManager)
                     getSystemService(Context.INPUT_METHOD_SERVICE);
 
@@ -191,11 +188,93 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    // Live preview without saving to database
+    private void updatePreview() {
+
+        String input = etUnit.getText().toString().trim();
+
+        if (input.isEmpty()) {
+            hideResult();
+            return;
+        }
+
+        try {
+
+            int unit = Integer.parseInt(input);
+
+            if (unit < 1 || unit > 1000) {
+                hideResult();
+                return;
+            }
+
+            displayCalculation(unit, false);
+
+        } catch (NumberFormatException e) {
+
+            hideResult();
+        }
+    }
+
+    // Display automatic calculation
+    private void displayCalculation(int unit, boolean saved) {
+
+        String month = monthFormat.format(selectedMonth.getTime());
+
+        // Calculate total charges
+        double total = BillCalculator.calculateTotal(unit);
+
+        // Automatically determine rebate percentage
+        double rebateRate =
+                BillCalculator.calculateRebateRate(unit);
+
+        // Calculate rebate amount
+        double rebateAmount =
+                BillCalculator.calculateRebateAmount(total, rebateRate);
+
+        // Calculate final bill
+        double finalCost =
+                BillCalculator.calculateFinal(total, rebateAmount);
+
+        tvSummaryMonth.setText("Billing Month: " + month);
+
+        tvSummaryUnit.setText("Total Units: " + unit + " kWh");
+
+        tvSummaryRebate.setText(
+                String.format(Locale.US,
+                        "Automatic Rebate: %.0f%%", rebateRate));
+
+        tvTotalCharges.setText(
+                String.format(Locale.US,
+                        "Total Gross Charges: RM %.2f", total));
+
+        tvSavings.setText(
+                String.format(Locale.US,
+                        "Rebate Amount: RM %.2f", rebateAmount));
+
+        tvFinalCost.setText(
+                String.format(Locale.US,
+                        "RM %.2f", finalCost));
+
+        if (saved) {
+
+            tvSaveStatus.setText("Estimate saved successfully!");
+
+        } else {
+
+            tvSaveStatus.setText(
+                    "Live calculation preview - tap Calculate to save.");
+        }
+
+        showResult();
+    }
+
+    // Validate input and save calculation
     private void calculateAndSave() {
 
         String input = etUnit.getText().toString().trim();
 
         if (input.isEmpty()) {
+
             etUnit.setError("Please enter electricity usage");
             etUnit.requestFocus();
             hideResult();
@@ -205,6 +284,7 @@ public class MainActivity extends AppCompatActivity {
         int unit;
 
         try {
+
             unit = Integer.parseInt(input);
 
         } catch (NumberFormatException e) {
@@ -223,20 +303,23 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        String month = monthFormat.format(
-                selectedMonth.getTime());
+        String month = monthFormat.format(selectedMonth.getTime());
 
-        double rebate = seekRebate.getProgress() * 0.5;
-
+        // Calculate bill automatically
         double total = BillCalculator.calculateTotal(unit);
 
+        double rebateRate =
+                BillCalculator.calculateRebateRate(unit);
+
+        double rebateAmount =
+                BillCalculator.calculateRebateAmount(total, rebateRate);
+
         double finalCost =
-                BillCalculator.calculateFinal(total, rebate);
+                BillCalculator.calculateFinal(total, rebateAmount);
 
-        double savings = total - finalCost;
-
+        // Save rebate percentage in the existing rebate database column
         long id = db.insertBill(
-                month, unit, total, rebate, finalCost);
+                month, unit, total, rebateRate, finalCost);
 
         if (id == -1) {
 
@@ -244,41 +327,22 @@ public class MainActivity extends AppCompatActivity {
                     "Unable to save estimate. Please try again.",
                     Toast.LENGTH_LONG).show();
 
-            hideResult();
             return;
         }
 
-        // Display calculation summary on the same page.
-
-        tvSummaryMonth.setText("Billing Month: " + month);
-
-        tvSummaryUnit.setText("Total Units: " + unit + " kWh");
-
-        tvSummaryRebate.setText(
-                String.format(Locale.US,
-                        "Applied Rebate: %.1f%%", rebate));
-
-        tvTotalCharges.setText(
-                String.format(Locale.US,
-                        "Total Gross Charges: RM %.2f", total));
-
-        tvSavings.setText(
-                String.format(Locale.US,
-                        "Rebate Deduction: RM %.2f", savings));
-
-        tvFinalCost.setText(
-                String.format(Locale.US,
-                        "RM %.2f", finalCost));
         hideKeyboard();
-        showResult();
+
+        displayCalculation(unit, true);
 
         Toast.makeText(this,
                 "Estimate saved successfully!",
                 Toast.LENGTH_SHORT).show();
     }
 
+    // Open another activity
     private void openPage(Class<?> destination) {
 
         startActivity(new Intent(this, destination));
     }
 }
+
